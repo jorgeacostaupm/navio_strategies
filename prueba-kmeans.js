@@ -1,0 +1,56 @@
+
+import { kmeans } from "ml-kmeans";
+
+// Datos de ejemplo: dos grupos de personas
+const datos = [
+  { edad: 20, ingresos: 1200 },
+  { edad: 22, ingresos: 1400 },
+  { edad: 24, ingresos: 1500 },
+  { edad: 55, ingresos: 3900 },
+  { edad: 57, ingresos: 4100 },
+  { edad: 59, ingresos: 4200 }
+];
+
+// Extraer las variables numéricas
+const X = datos.map(d => [d.edad, d.ingresos]);
+
+// Normalizar para equilibrar las escalas
+const medias = [0, 1].map(j =>
+  X.reduce((s, fila) => s + fila[j], 0) / X.length
+);
+const desv = [0, 1].map(j =>
+  Math.sqrt(
+    X.reduce((s, fila) => s + (fila[j] - medias[j]) ** 2, 0)
+    / X.length
+  ) || 1
+);
+const Xn = X.map(fila =>
+  fila.map((v, j) => (v - medias[j]) / desv[j])
+);
+
+// Crear dos clusters
+const resultado = kmeans(Xn, 2, { seed: 42 });
+
+// Seleccionar una observación real por cluster
+const indices = resultado.centroids.map((centro, cluster) => {
+  let mejor = -1;
+  let menorDistancia = Infinity;
+
+  Xn.forEach((fila, i) => {
+    if (resultado.clusters[i] !== cluster) return;
+
+    const distancia = fila.reduce(
+      (s, v, j) => s + (v - centro[j]) ** 2, 0
+    );
+
+    if (distancia < menorDistancia) {
+      menorDistancia = distancia;
+      mejor = i;
+    }
+  });
+
+  return mejor;
+});
+
+console.log("Índices:", indices);
+console.log("Representantes:", indices.map(i => datos[i]));
