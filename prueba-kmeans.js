@@ -1,4 +1,4 @@
-
+import { selectKMeansRepresentatives } from "./navio/src/kmeansRepresentatives.js";
 import { kmeans } from "ml-kmeans";
 
 // Datos de ejemplo: dos grupos de personas
@@ -54,3 +54,13 @@ const indices = resultado.centroids.map((centro, cluster) => {
 
 console.log("Índices:", indices);
 console.log("Representantes:", indices.map(i => datos[i]));
+
+const nuevosIndices = selectKMeansRepresentatives(
+  datos,
+  datos.map((_, i) => i),
+  ["edad", "ingresos"],
+  2
+);
+
+console.log("Nueva función:", nuevosIndices);
+console.log("Observaciones:", nuevosIndices.map(i => datos[i]));
