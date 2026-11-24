@@ -10,6 +10,11 @@ export default function NavioExample({ data, height = 500 }) {
       height,
       settingsKey: null,
       attribWidth: 60,
+      representativeSelection: {
+        algorithm: "kmeans",
+        attributes: ["RVPA", "RVPLSD"],
+        k: 20,
+      },
     });
     nv.data(data);
     nv.addAllAttribs([

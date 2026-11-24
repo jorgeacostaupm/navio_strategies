@@ -1,3 +1,7 @@
+import {
+  selectRepresentatives,
+  selectRepresentativesWithGroups
+} from "./navio/src/representativeSelector.js";
 import { selectKMeansRepresentatives } from "./navio/src/kmeansRepresentatives.js";
 import { kmeans } from "ml-kmeans";
 
@@ -64,3 +68,34 @@ const nuevosIndices = selectKMeansRepresentatives(
 
 console.log("Nueva función:", nuevosIndices);
 console.log("Observaciones:", nuevosIndices.map(i => datos[i]));
+
+const seleccion = selectRepresentatives(
+  datos,
+  datos.map((_, i) => i),
+  {
+    algorithm: "kmeans",
+    attributes: ["edad", "ingresos"],
+    k: 2
+  }
+);
+
+console.log("Selector:", seleccion);
+console.log("Observaciones:", seleccion.map(i => datos[i]));
+
+const resultadoConGrupos = selectRepresentativesWithGroups(
+  datos,
+  datos.map((_, i) => i),
+  {
+    algorithm: "kmeans",
+    attributes: ["edad", "ingresos"],
+    k: 2
+  }
+);
+
+console.log("Grupos:", [...resultadoConGrupos.groups.entries()]);
+
+console.log(
+  "Total de observaciones agrupadas:",
+  [...resultadoConGrupos.groups.values()]
+    .reduce((total, grupo) => total + grupo.length, 0)
+);

@@ -228,16 +228,43 @@ export function createCanvasRenderer(ctx) {
       posAt = ctx.rows.posAt,
       idOf = ctx.rows.idOf,
       nv = ctx.nv;
+    const previousRepresentatives = dataIs[level - 1].representatives
+      .map((rep) => ({
+        rep,
+        position: posAt(rep, level - 1),
+      }))
+      .sort((a, b) => a.position - b.position);
+    if (previousRepresentatives.length === 0) return;
+    // Relacionar cada observación con su representante real
+    const previousGroups = dataIs[level - 1].representativeGroups;
+    const representativeByMember = new Map();
+
+    if (previousGroups instanceof Map) {
+      for (const [representative, members] of previousGroups) {
+        for (const member of members) {
+          representativeByMember.set(member, representative);
+        }
+      }
+    }
     for (let item of dataIs[level].representatives) {
       // Compute the yPrev by calculating the index of the corresponding
       // representative
       let iOnPrev = posAt(item, level - 1);
-      let iRep = Math.floor(
-        iOnPrev - (iOnPrev % dataIs[level - 1].itemsPerpixel)
-      );
+      if (iOnPrev < 0) continue;
+      let previousRep = representativeByMember.get(item);
+
+      // Si no hay información de clusters, usar el método original
+      if (previousRep === undefined) {
+        previousRep = previousRepresentatives[0].rep;
+
+        for (const candidate of previousRepresentatives) {
+          if (candidate.position > iOnPrev) break;
+          previousRep = candidate.rep;
+        }
+      }
       let locPrevLevel = {
         x: geom.levelStartA(level - 1) + geom.levelExtentA(),
-        y: geom.cellR(idOf(dataIs[level - 1][iRep]), level - 1),
+        y: geom.cellR(idOf(previousRep), level - 1),
       };
       let locLevel = {
         x: geom.levelStartA(level),
