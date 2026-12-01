@@ -88,6 +88,12 @@ export function createCanvasRenderer(ctx) {
     }
   }
 
+function getClusterSize(rowIdx, level) {
+  const groups = ctx.dataIs[level]?.representativeGroups;
+
+  return groups?.get(rowIdx)?.length ?? 1;
+}
+
   function drawItem(geom, rowIdx, level) {
     const {
       toXY,
@@ -133,11 +139,13 @@ export function createCanvasRenderer(ctx) {
       // two in sync by hand; rows.attribAt is the definition. See
       // docs/ai/2026-08-22-navio-row-access-design.md.
       const val =
-        attrib === "selected"
-          ? !!selectedFlags[rowIdx]
-          : attrib === "__seqId"
-            ? rowIdx
-            : getAttrib(item, attrib, nv.DEBUG);
+        attrib === "Cluster size"
+          ? getClusterSize(rowIdx, level)
+          : attrib === "selected"
+            ? !!selectedFlags[rowIdx]
+            : attrib === "__seqId"
+              ? rowIdx
+              : getAttrib(item, attrib, nv.DEBUG);
       const attribName = getAttribName(attrib);
 
       // A whole number of DEVICE pixels, so the stroke can sit exactly on the
@@ -169,6 +177,24 @@ export function createCanvasRenderer(ctx) {
         : colScales.get(attrib)(val);
 
       context.stroke();
+      if (
+        attrib === "Cluster size" &&
+        bandwidthR(level) >= 8
+      ) {
+        context.fillStyle = "#243047";
+        context.font = `${Math.max(
+          7,
+          Math.min(12, Math.floor(bandwidthR(level) - 1))
+        )}px sans-serif`;
+        context.textAlign = "center";
+        context.textBaseline = "middle";
+
+        context.fillText(
+          String(val),
+          (p0.x + p1.x) / 2,
+          (p0.y + p1.y) / 2
+        );
+      }
 
       // TODO get this out
       //If the range bands are tick enough draw divisions
@@ -228,16 +254,43 @@ export function createCanvasRenderer(ctx) {
       posAt = ctx.rows.posAt,
       idOf = ctx.rows.idOf,
       nv = ctx.nv;
+    const previousRepresentatives = dataIs[level - 1].representatives
+      .map((rep) => ({
+        rep,
+        position: posAt(rep, level - 1),
+      }))
+      .sort((a, b) => a.position - b.position);
+    if (previousRepresentatives.length === 0) return;
+    // Relacionar cada observación con su representante real
+    const previousGroups = dataIs[level - 1].representativeGroups;
+    const representativeByMember = new Map();
+
+    if (previousGroups instanceof Map) {
+      for (const [representative, members] of previousGroups) {
+        for (const member of members) {
+          representativeByMember.set(member, representative);
+        }
+      }
+    }
     for (let item of dataIs[level].representatives) {
       // Compute the yPrev by calculating the index of the corresponding
       // representative
       let iOnPrev = posAt(item, level - 1);
-      let iRep = Math.floor(
-        iOnPrev - (iOnPrev % dataIs[level - 1].itemsPerpixel)
-      );
+      if (iOnPrev < 0) continue;
+      let previousRep = representativeByMember.get(item);
+
+      // Si no hay información de clusters, usar el método original
+      if (previousRep === undefined) {
+        previousRep = previousRepresentatives[0].rep;
+
+        for (const candidate of previousRepresentatives) {
+          if (candidate.position > iOnPrev) break;
+          previousRep = candidate.rep;
+        }
+      }
       let locPrevLevel = {
         x: geom.levelStartA(level - 1) + geom.levelExtentA(),
-        y: geom.cellR(idOf(dataIs[level - 1][iRep]), level - 1),
+        y: geom.cellR(idOf(previousRep), level - 1),
       };
       let locLevel = {
         x: geom.levelStartA(level),

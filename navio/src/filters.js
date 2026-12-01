@@ -7,6 +7,36 @@ export function FilterByRange(opts) {
   const level = opts.level;
   const itemAttr = opts.itemAttr;
   const getPos = opts.getPos;
+  // Si existen grupos, recuperamos las observaciones de los
+  // representantes seleccionados.
+  const groups = opts.representativeGroups;
+  const representatives = opts.representatives;
+
+  let selectedMembers = null;
+
+  if (groups instanceof Map && Array.isArray(representatives)) {
+    const start = Math.min(
+      getPos(firstIndex, level),
+      getPos(lastIndex, level)
+    );
+
+    const end = Math.max(
+      getPos(firstIndex, level),
+      getPos(lastIndex, level)
+    );
+
+    selectedMembers = new Set();
+
+    for (const rep of representatives) {
+      const position = getPos(rep, level);
+
+      if (position >= start && position <= end) {
+        for (const member of groups.get(rep) ?? []) {
+          selectedMembers.add(member);
+        }
+      }
+    }
+  }
   const getRow = opts.getRow || ((i) => i);
   const first = getRow(firstIndex);
   const last = getRow(lastIndex);
@@ -32,11 +62,18 @@ export function FilterByRange(opts) {
   }
 
   function filter(_row, index) {
+    if (selectedMembers !== null) {
+      return selectedMembers.has(index);
+    }
+
     const p = getPos(index, level);
     return p >= getPos(firstIndex, level) && p <= getPos(lastIndex, level);
   }
 
   function toStr() {
+    if (selectedMembers !== null) {
+      return `Clusters seleccionados: ${selectedMembers.size} observaciones`;
+    }
     let firstVal = `${attribAt(firstIndex, itemAttr)}`,
       lastVal = `${attribAt(lastIndex, itemAttr)}`;
     firstVal = typeof firstVal === typeof "" ? firstVal.slice(0, 5) : firstVal;
@@ -57,6 +94,12 @@ export function FilterByRange(opts) {
     sortDesc = false,
     id = "__seqId",
   } = {}) {
+    if (selectedMembers !== null) {
+    return {
+      type: "ids",
+      ids: [...selectedMembers].map(index => attribAt(index, id))
+    };
+  }
     return {
       type: "range",
       attrib: getAttribName(itemAttr),
@@ -201,6 +244,34 @@ export function FilterByRangeNegative(opts) {
   const level = opts.level;
   const itemAttr = opts.itemAttr;
   const getPos = opts.getPos;
+  const groups = opts.representativeGroups;
+  const representatives = opts.representatives;
+
+  let excludedMembers = null;
+
+  if (groups instanceof Map && Array.isArray(representatives)) {
+    const start = Math.min(
+      getPos(firstIndex, level),
+      getPos(lastIndex, level)
+    );
+
+    const end = Math.max(
+      getPos(firstIndex, level),
+      getPos(lastIndex, level)
+    );
+
+    excludedMembers = new Set();
+
+    for (const rep of representatives) {
+      const position = getPos(rep, level);
+
+      if (position >= start && position <= end) {
+        for (const member of groups.get(rep) ?? []) {
+          excludedMembers.add(member);
+        }
+      }
+    }
+  }
   const getRow = opts.getRow || ((i) => i);
   const first = getRow(firstIndex);
   const last = getRow(lastIndex);
@@ -226,11 +297,18 @@ export function FilterByRangeNegative(opts) {
   }
 
   function filter(_row, index) {
+    if (excludedMembers !== null) {
+      return !excludedMembers.has(index);
+    }
+
     const p = getPos(index, level);
     return p < getPos(firstIndex, level) || p > getPos(lastIndex, level);
   }
 
   function toStr() {
+    if (excludedMembers !== null) {
+      return `Clusters excluidos: ${excludedMembers.size} observaciones`;
+    }
     let firstVal = `${attribAt(firstIndex, itemAttr)}`,
       lastVal = `${attribAt(lastIndex, itemAttr)}`;
     firstVal = typeof firstVal === typeof "" ? firstVal.slice(0, 5) : firstVal;
@@ -249,6 +327,12 @@ export function FilterByRangeNegative(opts) {
     sortDesc = false,
     id = "__seqId",
   } = {}) {
+    if (excludedMembers !== null) {
+      return {
+        type: "negativeIds",
+        ids: [...excludedMembers].map(index => attribAt(index, id))
+      };
+    }
     return {
       type: "negativeRange",
       attrib: getAttribName(itemAttr),
@@ -291,24 +375,31 @@ export function FilterByIds(opts) {
   // default id is "__seqId", which is derived from the index rather than
   // stored on the row (#88).
   const getId = opts.getId || ((i) => i);
+  const negative = opts.negative === true;
 
   function filter(_row, index) {
-    return wanted.has(getId(index));
+    const belongs = wanted.has(getId(index));
+    return negative ? !belongs : belongs;
   }
 
   function toStr() {
-    return `selection of ${wanted.size} row${wanted.size === 1 ? "" : "s"}`;
+    return negative
+      ? `Excluidas ${wanted.size} observaciones`
+      : `Seleccionadas ${wanted.size} observaciones`;
   }
 
   function toValue() {
-    return { type: "ids", ids: Array.from(wanted) };
+    return {
+      type: negative ? "negativeIds" : "ids",
+      ids: Array.from(wanted)
+    };
   }
 
   return {
     filter,
     toStr,
     toValue,
-    type: "ids",
+    type: negative ? "negativeIds" : "ids",
   };
 }
 
@@ -344,9 +435,14 @@ export function filterFromValue(value, ctx = {}) {
 
   // Handled before the attribute is resolved: an id set names rows directly and
   // carries no attribute at all, so the check below would reject it.
-  if (value.type === "ids") {
+  if (value.type === "ids" || value.type === "negativeIds") {
     if (!Array.isArray(value.ids) && !(value.ids instanceof Set)) return null;
-    return FilterByIds({ ids: value.ids, getId });
+
+    return FilterByIds({
+      ids: value.ids,
+      getId,
+      negative: value.type === "negativeIds"
+    });
   }
 
   const itemAttr = resolveAttrib(value.attrib);

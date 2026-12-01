@@ -1,7 +1,7 @@
 // import * as d3 from "./../../node_modules/d3/dist/d3.js"; // Force react to use the es6 module
 
 import * as d3 from "d3";
-
+import { selectRepresentativesWithGroups } from "./representativeSelector.js";
 import { PARAMS, METHODS } from "./params.js";
 import { palettes, nameable } from "./palettes.js";
 import { createGeometry } from "./geometry.js";
@@ -264,6 +264,10 @@ function navio(selection, _h) {
   // assignment, and by then the stored settings had already been read.
   // `undefined` is the sentinel for "not set"; null turns persistence off.
   nv.settingsKey = undefined;
+  nv.representativeSelection = {
+    algorithm: "k-means",
+    attributes: [],
+  };
   nv.filterFontSize = 8; // Font size of the filters explanations on the bottom
 
   nv.tooltipFontSize = 12; // Font size for the tooltip
@@ -1357,12 +1361,13 @@ function navio(selection, _h) {
 
     before = performance.now();
     // Check if each item fits on any filter
-    const negFilters = filtersByLevel[level].filter(
-        (f) => f.type === "negativeValue" || f.type === "negativeRange"
-      ),
-      posFilters = filtersByLevel[level].filter(
-        (f) => f.type !== "negativeValue" && f.type !== "negativeRange"
-      );
+    const isNegative = f =>
+      f.type === "negativeValue" ||
+      f.type === "negativeRange" ||
+      f.type === "negativeIds";
+
+    const negFilters = filtersByLevel[level].filter(isNegative);
+    const posFilters = filtersByLevel[level].filter(f => !isNegative(f));
 
     let filteredData = _dataIs[level].filter((d) => {
       // OR of positives, AND of negatives.
@@ -1630,6 +1635,8 @@ function navio(selection, _h) {
           itemAttr: dSortBy[level] ? dSortBy[level].attrib : "__seqId",
           getAttrib: getAttribForFilters,
           getAttribName,
+          representatives: dataIs[level].representatives,
+          representativeGroups: dataIs[level].representativeGroups,
         });
       } else {
         newFilter = new FilterByRange({
@@ -1642,6 +1649,8 @@ function navio(selection, _h) {
           itemAttr: dSortBy[level] ? dSortBy[level].attrib : "__seqId",
           getAttrib: getAttribForFilters,
           getAttribName,
+          representatives: dataIs[level].representatives,
+          representativeGroups: dataIs[level].representativeGroups,
         });
       }
 
@@ -2692,6 +2701,50 @@ function navio(selection, _h) {
 
   function computeRepresentatives(levelToUpdate) {
     if (nv.DEBUG) console.log("Compute representatives levels", levelToUpdate);
+    const representativeSelection = nv.representativeSelection;
+
+    // Usar un algoritmo alternativo cuando los datos no caben en pantalla
+    if (
+      representativeSelection.algorithm !== "original" &&
+      (
+        levelToUpdate === 0
+          ? dataIs[levelToUpdate].length > height
+          : representativeSelection.recluster !== false &&
+            dataIs[levelToUpdate].length >
+              (representativeSelection.k ?? 30)
+      )
+    ) {
+      const levelData = dataIs[levelToUpdate];
+
+
+      // Número de representantes que queremos obtener
+      const k = Math.min(
+        representativeSelection.k ?? 30,
+        levelData.length
+      );
+
+      // Ejecutar el algoritmo seleccionado
+      const result = selectRepresentativesWithGroups(data, levelData, {
+        ...representativeSelection,
+        k
+      });
+
+      // Guardamos qué observaciones representa cada fila
+      levelData.representativeGroups = result.groups;
+
+      // Conservar el orden actual de las observaciones
+      const selectedSet = new Set(result.representatives);
+      const representatives = levelData.filter(index =>
+        selectedSet.has(index)
+      );
+
+      levelData.itemsPerpixel = 1;
+      levelData.representatives = representatives;
+
+      return representatives;
+    }
+
+    delete dataIs[levelToUpdate].representativeGroups;
     let representatives = [];
     if (dataIs[levelToUpdate].length > height) {
       const itemsPerpixel = Math.max(
@@ -3354,6 +3407,17 @@ function navio(selection, _h) {
           return i;
         }),
       ];
+
+      if (
+        nv.representativeSelection?.algorithm !== "original" &&
+        !colScales.has("Cluster size")
+      ) {
+        nv.addAttrib(
+          "Cluster size",
+          d3.scaleOrdinal().range(["#e8edf2"])
+        );
+        moveAttrToPos("Cluster size", 0);
+      }
 
       nv.initData(dataIs, colScales);
 
