@@ -2706,9 +2706,16 @@ function navio(selection, _h) {
     // Usar un algoritmo alternativo cuando los datos no caben en pantalla
     if (
       representativeSelection.algorithm !== "original" &&
-      dataIs[levelToUpdate].length > height
+      (
+        levelToUpdate === 0
+          ? dataIs[levelToUpdate].length > height
+          : representativeSelection.recluster !== false &&
+            dataIs[levelToUpdate].length >
+              (representativeSelection.k ?? 30)
+      )
     ) {
       const levelData = dataIs[levelToUpdate];
+
 
       // Número de representantes que queremos obtener
       const k = Math.min(
@@ -2737,6 +2744,7 @@ function navio(selection, _h) {
       return representatives;
     }
 
+    delete dataIs[levelToUpdate].representativeGroups;
     let representatives = [];
     if (dataIs[levelToUpdate].length > height) {
       const itemsPerpixel = Math.max(
@@ -3399,6 +3407,17 @@ function navio(selection, _h) {
           return i;
         }),
       ];
+
+      if (
+        nv.representativeSelection?.algorithm !== "original" &&
+        !colScales.has("Cluster size")
+      ) {
+        nv.addAttrib(
+          "Cluster size",
+          d3.scaleOrdinal().range(["#e8edf2"])
+        );
+        moveAttrToPos("Cluster size", 0);
+      }
 
       nv.initData(dataIs, colScales);
 

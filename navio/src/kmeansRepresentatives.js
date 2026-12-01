@@ -17,13 +17,42 @@ export function selectKMeansWithGroups(data, indices, atributos, K) {
     throw new Error("Debes indicar atributos");
   }
 
+  // Calcular la mediana de cada variable
+  const medianas = atributos.map(nombre => {
+    const valores = data
+      .map(fila => fila[nombre])
+      .filter(v => Number.isFinite(v))
+      .sort((a, b) => a - b);
+
+    if (valores.length === 0) {
+      throw new Error(`No hay valores numéricos en ${nombre}`);
+    }
+
+    const mitad = Math.floor(valores.length / 2);
+
+    return valores.length % 2 === 0
+      ? (valores[mitad - 1] + valores[mitad]) / 2
+      : valores[mitad];
+  });
+
+  // Preparar los datos para K-Means
   const X = indices.map(i =>
-    atributos.map(nombre => data[i][nombre])
+    atributos.map((nombre, j) => {
+      const valor = data[i][nombre];
+
+      // Sustituir valores ausentes por la mediana
+      if (valor == null) {
+        return medianas[j];
+      }
+
+      if (!Number.isFinite(valor)) {
+        throw new Error(`Valor no numérico en ${nombre}`);
+      }
+
+      return valor;
+    })
   );
 
-  if (X.some(fila => fila.some(v => !Number.isFinite(v)))) {
-    throw new Error("Hay valores no numéricos o ausentes");
-  }
 
   const medias = atributos.map((_, j) =>
     X.reduce((s, fila) => s + fila[j], 0) / X.length

@@ -33,7 +33,11 @@ export function createAttribs(ctx) {
     if (!ctx.data.length) return true;
     const name = getAttribName(attr);
     // Derived columns are not row properties. See #88.
-    if (name === "__seqId" || name === "selected") return true;
+    if (
+      name === "__seqId" ||
+      name === "selected" ||
+      name === "Cluster size"
+    ) return true;
     if (typeof attr === "function") return true; // an accessor computes its own
     const sample = Math.min(
       ctx.data.length,

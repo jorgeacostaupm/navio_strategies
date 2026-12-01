@@ -88,6 +88,12 @@ export function createCanvasRenderer(ctx) {
     }
   }
 
+function getClusterSize(rowIdx, level) {
+  const groups = ctx.dataIs[level]?.representativeGroups;
+
+  return groups?.get(rowIdx)?.length ?? 1;
+}
+
   function drawItem(geom, rowIdx, level) {
     const {
       toXY,
@@ -133,11 +139,13 @@ export function createCanvasRenderer(ctx) {
       // two in sync by hand; rows.attribAt is the definition. See
       // docs/ai/2026-08-22-navio-row-access-design.md.
       const val =
-        attrib === "selected"
-          ? !!selectedFlags[rowIdx]
-          : attrib === "__seqId"
-            ? rowIdx
-            : getAttrib(item, attrib, nv.DEBUG);
+        attrib === "Cluster size"
+          ? getClusterSize(rowIdx, level)
+          : attrib === "selected"
+            ? !!selectedFlags[rowIdx]
+            : attrib === "__seqId"
+              ? rowIdx
+              : getAttrib(item, attrib, nv.DEBUG);
       const attribName = getAttribName(attrib);
 
       // A whole number of DEVICE pixels, so the stroke can sit exactly on the
@@ -169,6 +177,24 @@ export function createCanvasRenderer(ctx) {
         : colScales.get(attrib)(val);
 
       context.stroke();
+      if (
+        attrib === "Cluster size" &&
+        bandwidthR(level) >= 8
+      ) {
+        context.fillStyle = "#243047";
+        context.font = `${Math.max(
+          7,
+          Math.min(12, Math.floor(bandwidthR(level) - 1))
+        )}px sans-serif`;
+        context.textAlign = "center";
+        context.textBaseline = "middle";
+
+        context.fillText(
+          String(val),
+          (p0.x + p1.x) / 2,
+          (p0.y + p1.y) / 2
+        );
+      }
 
       // TODO get this out
       //If the range bands are tick enough draw divisions
