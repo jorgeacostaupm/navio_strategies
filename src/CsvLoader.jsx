@@ -5,14 +5,14 @@ export default function CsvLoader({ onData, recordCount }) {
   const inputRef = useRef(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
-  const [filename, setFilename] = useState("example.csv");
+  const [filename, setFilename] = useState("tmdb_5000_movies.csv");
 
   useEffect(() => {
     const controller = new AbortController();
     async function loadExample() {
       try {
         const response = await fetch(
-          `${import.meta.env.BASE_URL}examples/ai-mind-demo-data.csv`,
+          `${import.meta.env.BASE_URL}examples/tmdb_5000_movies.csv`,
           {
             signal: controller.signal,
           },

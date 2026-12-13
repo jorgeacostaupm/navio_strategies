@@ -13,7 +13,11 @@ const preferredColumns = [
   "original_language",
 ];
 
-export default function NavioExample({ data, height = 500 }) {
+export default function NavioExample({
+  data,
+  height = 500,
+  minRowHeight = 20,
+}) {
   const containerRef = useRef(null);
 
   const [recluster, setRecluster] = useState(true);
@@ -49,7 +53,11 @@ export default function NavioExample({ data, height = 500 }) {
       return selection.names;
     }
 
-    return ["RVPA", "RVPLSD"].filter(name =>
+    const defaultAttributes = numericColumns.includes("runtime")
+      ? ["runtime", "popularity", "vote_average"]
+      : ["RVPA", "RVPLSD"];
+
+    return defaultAttributes.filter(name =>
       numericColumns.includes(name)
     );
   }, [selection, data, numericColumns]);
@@ -117,6 +125,7 @@ export default function NavioExample({ data, height = 500 }) {
         attributes: selectedAttributes,
         k: 20,
         recluster,
+        minRowHeight,
       },
     });
 
@@ -127,7 +136,7 @@ export default function NavioExample({ data, height = 500 }) {
     nv.hardUpdate();
 
     return () => nv.destroy();
-  }, [data, height, recluster, selectedAttributes, visibleColumns]);
+  }, [data, height, minRowHeight, recluster, selectedAttributes, visibleColumns]);
 
   return (
     <div style={{ textAlign: "left" }}>

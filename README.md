@@ -39,3 +39,14 @@ Then start the development server from the project root:
 ```sh
 npm run dev
 ```
+
+## Dataset utilizado
+
+Para las pruebas se utiliza el conjunto de datos
+[TMDB 5000 Movie Dataset](https://www.kaggle.com/datasets/tmdb/tmdb-movie-metadata),
+que contiene información de 4.803 películas.
+
+Fuente de los datos: [The Movie Database (TMDB)](https://www.themoviedb.org/).
+
+Este dataset se utiliza con fines académicos en el desarrollo
+y evaluación de estrategias de selección de representantes en Navio.
