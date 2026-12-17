@@ -951,7 +951,7 @@ function navio(selection, _h) {
         return yScales;
       },
       get height() {
-        return height;
+        return displayHeight;
       },
       get pixelRatio() {
         return pixelRatio;
@@ -1904,13 +1904,12 @@ function navio(selection, _h) {
         ? geom.levelStartA(i) + geom.levelExtentA() + 15
         : geom.levelStartA(i);
     // Along R: just past the records, or at the point where they start.
-    // Every level shares the same y-range (updateScales sizes every
-    // yScales[level] to [nv.y0, nv.y0 + height]), so - unlike alongA - this
-    // no longer varies by level once expressed through geom.
-    const alongR = (_i) =>
+    // Each level can have a different row height.
+    // Position the count label after that level's last row.
+    const alongR = (i) =>
       vertical
         ? geom.recordAxisStart()
-        : geom.recordAxisStart() + geom.recordExtent() + 15;
+        : yScales[i].range()[1] + 15;
 
     levelOverlayEnter
       .append("text")
@@ -2732,6 +2731,22 @@ function navio(selection, _h) {
       // Guardamos qué observaciones representa cada fila
       levelData.representativeGroups = result.groups;
 
+      // Ajustar la escala al mayor cluster de la primera tabla
+      if (levelToUpdate === 0) {
+        const maxClusterSize = Math.max(
+          1,
+          ...Array.from(
+            result.groups.values(),
+            members => members.length
+          )
+        );
+
+        colScales.get("Cluster size")?.domain([
+          1,
+          Math.max(2, maxClusterSize)
+        ]);
+      }
+
       // Conservar el orden actual de las observaciones
       const selectedSet = new Set(result.representatives);
       const representatives = levelData.filter(index =>
@@ -2982,6 +2997,26 @@ function navio(selection, _h) {
       );
     }
 
+    const minRowHeight = Math.max(
+      0,
+      Number(nv.representativeSelection?.minRowHeight) || 0
+    );
+
+    displayHeight = height;
+
+    yScales.forEach(scale => {
+      if (!scale) return;
+
+      const levelHeight = Math.max(
+        height,
+        scale.domain().length * minRowHeight
+      );
+
+      scale.range([nv.y0, nv.y0 + levelHeight]);
+
+      displayHeight = Math.max(displayHeight, levelHeight);
+    });
+
     levelScale
       .domain(
         dataIs.map(function (d, i) {
@@ -3123,6 +3158,8 @@ function navio(selection, _h) {
     }
   }
 
+  let displayHeight = height;
+
   function updateWidthAndHeight() {
     applyTheme();
     // levelScale runs along A, `height` along R, so the two swap places on the
@@ -3197,21 +3234,16 @@ function navio(selection, _h) {
 
     // The CONTAINER is the widget's footprint on the page and never includes
     // the spill - that is the whole point of spilling.
-    selection.style("height", full + "px");
+    const visibleHeight = Math.min(
+      full,
+      nv.y0 + height + recordBottomReserve() + explanationsPad
+    );
+
+    selection.style("height", visibleHeight + "px");
     if (!divNavio) return;
 
-    // The scroll box, though, has to contain what it draws. It starts
-    // headerSpill px ABOVE the container and is that much taller, so labels
-    // that would sit at a negative offset sit at a positive one instead. A
-    // scroll box only exposes overflow in the positive direction - content
-    // above its top edge has no scrollbar and is simply destroyed - which is
-    // the whole reason this is an offset rather than more overflow.
-    //
-    // `top`, never `margin-top`: a negative top margin collapses with the
-    // parent's and moves the WHOLE widget up instead of just this box.
-    // Measured at 60px of drift in a prototype, overlapping the content above.
     divNavio
-      .style("height", full + headerSpill + "px")
+      .style("height", visibleHeight + headerSpill + "px")
       .style("top", headerSpill ? `${-headerSpill}px` : null);
   }
 
@@ -3232,7 +3264,7 @@ function navio(selection, _h) {
    * the container ask this instead of doing the arithmetic themselves.
    */
   function recordAxisTotal() {
-    return nv.y0 + height + recordBottomReserve();
+    return nv.y0 + displayHeight + recordBottomReserve();
   }
 
   nv.initData = function (mData, mColScales) {
@@ -3414,7 +3446,9 @@ function navio(selection, _h) {
       ) {
         nv.addAttrib(
           "Cluster size",
-          d3.scaleOrdinal().range(["#e8edf2"])
+          d3.scaleSequential(d3.interpolateBlues)
+            .domain([1, 2])
+            .clamp(true)
         );
         moveAttrToPos("Cluster size", 0);
       }

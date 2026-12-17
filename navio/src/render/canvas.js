@@ -181,7 +181,13 @@ function getClusterSize(rowIdx, level) {
         attrib === "Cluster size" &&
         bandwidthR(level) >= 8
       ) {
-        context.fillStyle = "#243047";
+        const scale = colScales.get("Cluster size");
+        const maxSize = scale.domain()[1];
+
+        context.fillStyle =
+          val >= maxSize * 0.6
+            ? "#ffffff"
+            : "#243047";
         context.font = `${Math.max(
           7,
           Math.min(12, Math.floor(bandwidthR(level) - 1))
